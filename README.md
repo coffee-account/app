@@ -57,7 +57,7 @@ Then open <http://localhost:8000>. Run it from the project folder. It serves `we
 ### 1. Supabase project
 
 1. Create a free account at <https://supabase.com>, then a new project. Choose region **Central EU (Frankfurt)** for GDPR.
-2. Open **SQL Editor**, paste the whole of `supabase/migrations/20261021000000_init.sql`, and run it. Then do the same with every later file in `supabase/migrations/`, oldest first (the newest is `20261119000000_low_balance_reminder.sql`: low-balance reminders from the Balances page). Each script only needs to run once per project.
+2. Open **SQL Editor**, paste the whole of `supabase/migrations/20261021000000_init.sql`, and run it. Then do the same with every later file in `supabase/migrations/`, oldest first (the newest is `20261208000000_confirm_accounts.sql`: admins can confirm an account on the Accounts page when the confirmation e-mail never arrives). Each script only needs to run once per project.
 3. Under **Project Settings → API**, copy the **Project URL** and the **anon public** key.
 
 ### 2. Email sending
@@ -85,7 +85,7 @@ Then do both of the following:
 
 - **Auth emails:** under **Authentication → Emails → SMTP Settings**, turn on **custom SMTP** with the same provider. For Resend the host is `smtp.resend.com`, port `465`, user `resend`, and the password is your API key.
 
-  This step matters: Supabase's built-in mailer only delivers to members of your Supabase team and is heavily rate-limited. Without custom SMTP, people won't receive confirmation emails.
+  This step matters: Supabase's built-in mailer only delivers to members of your Supabase team and is heavily rate-limited. Without custom SMTP, people won't receive confirmation emails. (If one person's confirmation still never arrives, an admin can confirm them under **Accounts**.)
 
 ### 3. Deploy the email function
 

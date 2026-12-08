@@ -10,13 +10,15 @@ export function AccountsPage() {
   const app = useApp();
   const group = app.isAdmin ? null : app.managedGroup; // group admins only see their group
   const state = useLoad(async () => {
-    const [profiles, people, groups] = await Promise.all([api.listProfiles(), api.listPeople(), app.isAdmin ? api.listGroups() : []]);
+    const [profiles, people, groups, unconfirmed] = await Promise.all([api.listProfiles(), api.listPeople(),
+      app.isAdmin ? api.listGroups() : [], app.isAdmin ? api.listUnconfirmedAccounts() : []]);
     // The database already limits a group admin's view; filtering here keeps the demo the same.
     const ofGroup = (pid) => people.find((p) => p.id === pid)?.group_name === group;
     return {
       profiles: group ? profiles.filter((p) => p.group_name === group || ofGroup(p.person_id) || ofGroup(p.suggested_person_id)) : profiles,
       people: group ? people.filter((p) => p.group_name === group) : people,
       groups,
+      unconfirmed: new Set(unconfirmed || []),
     };
   });
   const [busy, run] = useBusy();
@@ -29,12 +31,13 @@ export function AccountsPage() {
   const update = (p, patch, msg) => run(async () => { await api.updateProfile(p.id, patch); await done(p, msg); });
   const connect = (p, personId, msg) => run(async () => { await api.connectAccount(p.id, personId); await done(p, msg || "Connected"); });
   const disconnect = (p) => run(async () => { await api.disconnectAccount(p.id); await done(p, "Disconnected"); });
+  const confirmEmail = (p) => run(async () => { await api.confirmAccount(p.id); await done(p, `${p.email} confirmed. They can sign in now.`); });
 
   return html`
     <div class="page-head"><div><h1>${group ? "Accounts" : "Accounts & roles"}</h1>
       <p>${group ? `Connect new accounts from ${group} to the right person on the list.`
         : "Anyone can register as a member. Connect each account to their entry on the list, and hand out roles and rights."}</p></div></div>
-    <${Loading} state=${state}>${({ profiles, people, groups }) => {
+    <${Loading} state=${state}>${({ profiles, people, groups, unconfirmed }) => {
       const byId = new Map(people.map((p) => [p.id, p]));
       const linked = new Set(profiles.map((p) => p.person_id).filter(Boolean));
       const free = sortPeople(people.filter((p) => !linked.has(p.id)), "last");
@@ -58,6 +61,10 @@ export function AccountsPage() {
         sections[sections.length - 1].rows.push(p);
       }
       const cols = group ? 3 : 6;
+      // Admins only: confirm an address by hand when the confirmation e-mail never arrives.
+      const confirmNote = (p) => unconfirmed.has(p.id) && html`<div class="small"><span class="badge warn">e-mail not confirmed</span>
+        <${ConfirmAction} label="Confirm" align="left" disabled=${busy} question=${`Confirm ${p.email} without the e-mail link? Check the address is right first.`}
+          actions=${[{ label: "Confirm", onClick: () => confirmEmail(p) }]} /></div>`;
       const pending = shown.filter((p) => !p.person_id);
       return html`<div>
         ${pending.length > 0 && html`<div class="card">
@@ -67,7 +74,7 @@ export function AccountsPage() {
             <tbody>${pending.map((p) => {
               const s = p.suggested_person_id && byId.get(p.suggested_person_id);
               return html`<tr>
-                <td>${p.email}<div class="small muted">${fmtDate(p.created_at?.slice(0, 10))}</div></td>
+                <td>${p.email}<div class="small muted">${fmtDate(p.created_at?.slice(0, 10))}</div>${confirmNote(p)}</td>
                 <td>${p.first_name} ${p.last_name}<div class="small muted">${p.group_name || ""}</div></td>
                 <td><div class="row">
                   ${s && html`<button class="btn small primary" disabled=${busy} onClick=${() => connect(p, s.id, `Connected to ${personName(s)}`)}>
@@ -88,7 +95,7 @@ export function AccountsPage() {
             const person = p.person_id && byId.get(p.person_id);
             return html`<tr key=${p.id}>
               <td>${p.email}${p.id === app.user.id && html` <span class="badge accent">you</span>`}
-                ${!person && (p.first_name || p.last_name) && html`<div class="small muted">registered as ${p.first_name} ${p.last_name}</div>`}</td>
+                ${!person && (p.first_name || p.last_name) && html`<div class="small muted">registered as ${p.first_name} ${p.last_name}</div>`}${confirmNote(p)}</td>
               <td>${person ? html`${personName(person)} <${ConfirmAction} label="Disconnect" question="Disconnect account?" disabled=${busy} onConfirm=${() => disconnect(p)} />`
                 : p.person_id ? html`<span class="muted">another group</span>`
                 : html`<${PersonSelect} free=${free} onPick=${(id) => connect(p, id)} />`}</td>
@@ -103,6 +110,7 @@ export function AccountsPage() {
         </table></div>
         ${!group && html`<p class="small muted" style="margin-top:10px">
           Group admins manage the people, account connections, balances, payments and counts of their own group, and see admin messages. They can't change settings, roles or anything outside their group.
+          If someone never gets the confirmation e-mail, check their address and use “Confirm” next to it.
           To remove an account entirely, delete the user in the Supabase dashboard (Authentication → Users).</p>`}
       </div>`;
     }}<//>`;

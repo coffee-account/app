@@ -92,6 +92,9 @@ export const updateProfile = (id, patch) => q(sb.from("profiles").update(patch).
 // Connecting accounts goes through database functions that check the group admin's group.
 export const connectAccount = (profileId, personId) => q(sb.rpc("connect_account", { profile: profileId, person: personId }));
 export const disconnectAccount = (profileId) => q(sb.rpc("disconnect_account", { profile: profileId }));
+/** Ids of accounts whose e-mail is not confirmed yet (admins only; empty for others). */
+export const listUnconfirmedAccounts = () => q(sb.rpc("unconfirmed_accounts"));
+export const confirmAccount = (profileId) => q(sb.rpc("confirm_account", { profile: profileId }));
 
 // ── Prices ──
 export const listPrices = () => q(sb.from("prices").select("*").order("kind").order("valid_from"));

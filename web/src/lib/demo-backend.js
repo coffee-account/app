@@ -287,7 +287,8 @@ export function createDemoClient(notify) {
             pid = p.id;
           }
         }
-        db.profiles.push({ id: user.id, email, first_name: meta.first_name, last_name: meta.last_name, group_name: meta.group || null, role: "member", can_upload_invoices: false, can_manage_duties: false, person_id: pid, suggested_person_id: sid, created_at: new Date().toISOString() });
+        // demo_unconfirmed stands in for auth.users.email_confirmed_at (the demo signs new accounts in right away).
+        db.profiles.push({ id: user.id, email, first_name: meta.first_name, last_name: meta.last_name, group_name: meta.group || null, role: "member", can_upload_invoices: false, can_manage_duties: false, person_id: pid, suggested_person_id: sid, demo_unconfirmed: true, created_at: new Date().toISOString() });
         setSession(user, "SIGNED_IN");
         return { data: { user, session: db.session }, error: null };
       },
@@ -356,6 +357,16 @@ export function createDemoClient(notify) {
       },
     },
     async rpc(name, args) {
+      if (name === "unconfirmed_accounts") {
+        return { data: store.db.profiles.filter((x) => x.demo_unconfirmed).map((x) => x.id), error: null };
+      }
+      if (name === "confirm_account") {
+        const prof = store.db.profiles.find((x) => x.id === args.profile);
+        if (!prof) return { data: null, error: { message: "Account not found" } };
+        delete prof.demo_unconfirmed;
+        store.save();
+        return { data: null, error: null };
+      }
       if (name === "connect_account" || name === "disconnect_account") {
         const prof = store.db.profiles.find((x) => x.id === args.profile);
         if (!prof) return { data: null, error: { message: "Account not found" } };
