@@ -228,11 +228,6 @@ function AssignModal({ week, data, settings, onClose, reload }) {
   const [busy, run] = useBusy();
   const assigned = new Set(data.duties.filter((d) => d.week_start === week).map((d) => d.person_id));
   const stats = useMemo(() => dutyStats(data.people, data.duties, dutyRound(settings)), [data, settings]);
-  const lastDuty = useMemo(() => {
-    const m = new Map();
-    for (const d of data.duties) if (!m.has(d.person_id) || m.get(d.person_id) < d.week_start) m.set(d.person_id, d.week_start);
-    return m;
-  }, [data.duties]);
   const avail = new Map(data.availability.filter((a) => a.week_start === week).map((a) => [a.person_id, a]));
   const target = Number(settings.duty?.people_per_week || 0);
 
@@ -242,7 +237,7 @@ function AssignModal({ week, data, settings, onClose, reload }) {
   people = sortPeople(people, "last").sort((a, b) =>
     STATUS_ORDER[avail.get(a.id)?.status] - STATUS_ORDER[avail.get(b.id)?.status]
     || stats.get(b.id).owed - stats.get(a.id).owed
-    || (lastDuty.get(a.id) || "").localeCompare(lastDuty.get(b.id) || ""));
+    || (stats.get(a.id).last[0] || "").localeCompare(stats.get(b.id).last[0] || ""));
 
   const toggle = (p) => setPicked((s) => { const n = new Set(s); n.has(p.id) ? n.delete(p.id) : n.add(p.id); return n; });
   const nameOf = (id) => personName(data.people.find((p) => p.id === id));
@@ -267,7 +262,7 @@ function AssignModal({ week, data, settings, onClose, reload }) {
       <span class="count">${people.length} people</span>
     </div>
     <div class="table-wrap" style="max-height:55vh;overflow-y:auto"><table class="data">
-      <thead><tr><th>Name</th><th>Group</th><th>Availability</th><th class="num">Owed</th><th class="num">Done / target</th><th>Last duty</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Group</th><th>Availability</th><th class="num">Owed</th><th class="num">Done / target</th><th>Last duties</th><th></th></tr></thead>
       <tbody>${people.map((p) => {
         const a = avail.get(p.id);
         return html`<tr>
@@ -277,7 +272,7 @@ function AssignModal({ week, data, settings, onClose, reload }) {
             ${a?.note && html`<div class="small muted">${a.note}</div>`}</td>
           <td class="num"><${Owed} n=${stats.get(p.id).owed} /></td>
           <td class="num small">${stats.get(p.id).done}${stats.get(p.id).scheduled ? ` + ${stats.get(p.id).scheduled}` : ""} / ${stats.get(p.id).target}</td>
-          <td>${lastDuty.get(p.id) ? `Week ${isoWeek(lastDuty.get(p.id))}, ${lastDuty.get(p.id).slice(0, 4)}` : "—"}</td>
+          <td class="last-duties"><${LastDuties} weeks=${stats.get(p.id).last} carryover=${p.duty_carryover} /></td>
           <td class="num">${assigned.has(p.id)
             ? html`<span class="badge ok">assigned</span>`
             : html`<input type="checkbox" aria-label=${`Pick ${personName(p)}`} checked=${picked.has(p.id)} disabled=${busy} onChange=${() => toggle(p)} />`}</td>
