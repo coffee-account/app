@@ -340,6 +340,17 @@ function AvailabilityMatrix({ data, weeks, settings, reload }) {
   </div>`;
 }
 
+/** "3 weeks ago" for a past duty week, counted from this week's Monday. */
+function weeksAgo(week) {
+  const n = Math.round((Date.parse(mondayOf()) - Date.parse(week)) / (7 * 864e5));
+  return n <= 1 ? "last week" : `${n} weeks ago`;
+}
+/** The last two past duties: the latest with how long ago, the one before it below. */
+const LastDuties = ({ weeks, carryover }) => weeks.length === 0
+  ? html`<span class="muted">${carryover ? "Before the app" : "Never"}</span>`
+  : html`<span title=${weeks.map(weekLabel).join("\n")}>Wk ${isoWeek(weeks[0])} <span class="muted">· ${weeksAgo(weeks[0])}</span>
+      ${weeks[1] && html`<br /><small class="muted">before: wk ${isoWeek(weeks[1])} · ${weeksAgo(weeks[1])}</small>`}</span>`;
+
 const Owed = ({ n }) => html`<span class=${`badge ${owedTone(n)}`} title=${n > 0 ? `${n} more this round` : n < 0 ? `${-n} ahead` : "Done for this round"}>${n}</span>`;
 
 /** Duty pool: who is in it, and (by rounds, as in the old sheet) who has done their share. Targets can be adjusted per person. */
@@ -351,7 +362,9 @@ function Rounds({ data, app, reload }) {
   const pool = data.people.filter((p) => p.active_duty);
   const [q, setQ] = useState("");
   // A search looks through everyone, so someone outside the pool can be found and added.
-  const people = sortPeople(q.trim() ? searchPeople(data.people, q) : showAll ? data.people : pool, "last").sort((a, b) => stats.get(b.id).owed - stats.get(a.id).owed);
+  const people = sortPeople(q.trim() ? searchPeople(data.people, q) : showAll ? data.people : pool, "last")
+    // Most owed first; among equals, whoever had their last duty longest ago (or never).
+    .sort((a, b) => stats.get(b.id).owed - stats.get(a.id).owed || (stats.get(a.id).last[0] || "").localeCompare(stats.get(b.id).last[0] || ""));
   const behind = pool.filter((p) => stats.get(p.id).owed > 0).length;
   const nextRound = () => run(async () => {
     await api.saveSetting("duty", { ...app.settings.duty, round: round + 1 });
@@ -371,7 +384,7 @@ function Rounds({ data, app, reload }) {
   return html`<div>
     <p class="lede" style="margin-bottom:14px">Who is in the duty pool, and whether they have done their share. Tick <b>In pool</b> to add or remove
       someone; to find people outside the pool, search for them or show them all with the switch. Each round, everyone in the pool does one kitchen duty;
-      people who joined later owe only the rounds since. Change a target where someone should do more or fewer. <b>Owed</b> = target − done − scheduled.</p>
+      people who joined later owe only the rounds since. Change a target where someone should do more or fewer. <b>Owed</b> = target − done − scheduled. <b>Last duties</b> shows each person's two most recent past duties, so no one gets one again too soon.</p>
     <div class="toolbar">
       <${SearchBox} q=${q} setQ=${setQ} />
       <span><b>Round ${round}</b> · ${behind ? `${behind} of ${pool.length} still owe a duty` : "everyone has done their share"}</span>
@@ -381,8 +394,8 @@ function Rounds({ data, app, reload }) {
       <label class="check"><input type="checkbox" checked=${showAll} onChange=${(e) => setShowAll(e.target.checked)} /> Include people outside the pool</label>
     </div>
     <div class="table-wrap"><table class="data">
-      <thead><tr><th class="center">In pool</th><th>Name</th><th>Group</th><th class="num">Done</th><th class="num">Scheduled</th><th class="num">Target</th><th class="num">Owed</th></tr></thead>
-      <tbody>${people.length === 0 && html`<tr><td colspan="7" class="muted">No one matches “${q}”.</td></tr>`}
+      <thead><tr><th class="center">In pool</th><th>Name</th><th>Group</th><th class="num">Done</th><th class="num">Scheduled</th><th class="num">Target</th><th class="num">Owed</th><th>Last duties</th></tr></thead>
+      <tbody>${people.length === 0 && html`<tr><td colspan="8" class="muted">No one matches “${q}”.</td></tr>`}
       ${people.map((p) => {
         const s = stats.get(p.id);
         return html`<tr key=${p.id} class=${p.active_duty ? "" : "inactive"}>
@@ -395,6 +408,7 @@ function Rounds({ data, app, reload }) {
             aria-label=${`Target for ${personName(p)}`}
             onChange=${(e) => setTarget(p, e.target.value)} onKeyDown=${(e) => e.key === "Enter" && e.target.blur()} /></td>
           <td class="num"><${Owed} n=${s.owed} /></td>
+          <td class="last-duties"><${LastDuties} weeks=${s.last} carryover=${p.duty_carryover} /></td>
         </tr>`;
       })}</tbody>
     </table></div>

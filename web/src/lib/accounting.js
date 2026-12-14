@@ -108,17 +108,20 @@ export function missingAvailability(settings, rows, freeWeeks = []) {
 export const dutyRound = (settings) => Number(settings.duty?.round ?? 0);
 
 export function dutyStats(people, duties, round, thisWeek = mondayOf()) {
-  const past = new Map();
+  const past = new Map(); // person → past duty weeks, latest first
   const ahead = new Map();
   for (const d of duties) {
     const m = d.week_start < thisWeek ? past : ahead;
-    m.set(d.person_id, (m.get(d.person_id) || 0) + 1);
+    if (!m.has(d.person_id)) m.set(d.person_id, []);
+    m.get(d.person_id).push(d.week_start);
   }
+  for (const weeks of past.values()) weeks.sort().reverse();
   return new Map(people.map((p) => {
     const target = Math.max(0, round - Number(p.duty_rounds_before || 0));
-    const done = Number(p.duty_carryover || 0) + (past.get(p.id) || 0);
-    const scheduled = ahead.get(p.id) || 0;
-    return [p.id, { target, done, scheduled, owed: target - done - scheduled }];
+    const weeks = past.get(p.id) || [];
+    const done = Number(p.duty_carryover || 0) + weeks.length;
+    const scheduled = (ahead.get(p.id) || []).length;
+    return [p.id, { target, done, scheduled, owed: target - done - scheduled, last: weeks.slice(0, 2) }];
   }));
 }
 
