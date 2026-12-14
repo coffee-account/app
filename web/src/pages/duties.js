@@ -305,6 +305,7 @@ function AvailabilityMatrix({ data, weeks, settings, reload }) {
   for (const w of data.free.keys()) mandatory.delete(w);
   const missingCount = (p) => (p.has_account ? [...mandatory].filter((w) => !map.has(key(p.id, w))).length : 0);
   const [q, setQ] = useState("");
+  const stats = useMemo(() => dutyStats(data.people, data.duties, dutyRound(settings)), [data, settings]);
   let people = sortPeople(searchPeople(data.people.filter((p) => requiredFor === "all" || p.active_duty), q), "group");
   if (missingFirst) people = [...people].sort((a, b) => missingCount(b) - missingCount(a));
   const short = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
@@ -317,15 +318,16 @@ function AvailabilityMatrix({ data, weeks, settings, reload }) {
         and is asked again once fewer than ${minWeeks} are answered · ${people.length} people · click a name or week to change it</span>
     </div>
     <div class="table-wrap"><table class="data matrix">
-      <thead><tr><th scope="col"><div class="name-cell">Name</div></th><th class="num" scope="col" title=${`Unanswered weeks among the next ${weeksAhead}`}>Missing</th>${weeks.map((w) => html`<th class="week ${w === thisWeek ? "current" : ""}" scope="col">
+      <thead><tr><th scope="col"><div class="name-cell">Name</div></th><th class="num" scope="col" title=${`Unanswered weeks among the next ${weeksAhead}`}>Missing</th><th scope="col" title="The two most recent past duties">Last duties</th>${weeks.map((w) => html`<th class="week ${w === thisWeek ? "current" : ""}" scope="col">
         <span class="wk">W${isoWeek(w)}<small>${short.format(new Date(`${w}T00:00:00`))}</small></span></th>`)}</tr></thead>
-      <tbody>${people.length === 0 && html`<tr><td colspan=${weeks.length + 2} class="muted">No one matches “${q}”.</td></tr>`}
+      <tbody>${people.length === 0 && html`<tr><td colspan=${weeks.length + 3} class="muted">No one matches “${q}”.</td></tr>`}
       ${people.map((p) => {
         const m = missingCount(p);
         return html`<tr>
           <td><div class="name-cell"><button class="btn-text" style="text-align:left;padding:0" title="Change their availability" onClick=${() => setEditing(p)}>${personName(p)}</button>
             <small>${[p.group_name, !p.has_account && "no account"].filter(Boolean).join(" · ")}</small></div></td>
           <td class="num ${m ? "neg" : "zero"}">${p.has_account ? m : "—"}</td>
+          <td class="last-duties"><${LastDuties} weeks=${stats.get(p.id).last} carryover=${p.duty_carryover} /></td>
           ${weeks.map((w) => {
             if (data.free.has(w)) return html`<td class="week free" title=${`${weekLabel(w)}: no kitchen duty`}>–</td>`;
             const a = map.get(key(p.id, w));
