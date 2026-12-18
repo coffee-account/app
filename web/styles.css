@@ -200,6 +200,7 @@ table.data td .row { flex-wrap: nowrap; }
 table.data .zero { color: var(--ink-mute); }
 table.data td.last-duties { white-space: nowrap; line-height: 1.25; padding-top: 4px; padding-bottom: 4px; }
 table.data td.last-duties small { font-size: 12px; }
+table.data td.next-week { white-space: nowrap; }
 table.data.normal th, table.data.normal td { height: var(--row-normal); }
 table.data td:first-child, table.data th:first-child { position: sticky; left: 0; z-index: 2; background: inherit; }
 table.data th:first-child { z-index: 3; background: var(--cup); }
